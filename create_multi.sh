@@ -26,7 +26,7 @@ buildah manifest create "curl-base-multi:${release_tag}"
 buildah manifest create "curl-multi:${release_tag}"
 
 # loop through supported arches
-for IMGTAG in "linux/s390x"; do
+for IMGTAG in "linux/amd64" "linux/s390x"; do
   pathname="${IMGTAG////-}"
   echo "building $IMGTAG : $pathname"
   ./create_dev_image.sh "$IMGTAG" "${base}" "${compiler}" "$dev_deps" "$build_opts" "${branch_or_ref}" "curl-dev-${pathname}:${release_tag}" 0

@@ -88,7 +88,8 @@ if [[ "${platform}" == "linux/s390x" ]]; then
   # probe hangs indefinitely under qemu-user-binfmt for s390x.
   # Setting distinct --build/--host with CC=gcc skips CURL_RUN_IFELSE probes
   # while still compiling natively inside the s390x container.
-  extra_configure_opts=(CC=gcc --build=x86_64-pc-linux-gnu --host=s390x-alpine-linux-musl)
+  # Cross-compile mode also skips CA bundle auto-detection, so pass it explicitly.
+  extra_configure_opts=(CC=gcc --build=x86_64-pc-linux-gnu --host=s390x-alpine-linux-musl --with-ca-bundle=/etc/ssl/certs/ca-certificates.crt)
 fi
 # shellcheck disable=SC2086
 time buildah run "$bdr" ./configure "${extra_configure_opts[@]}" --disable-dependency-tracking ${build_opts}
