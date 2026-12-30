@@ -83,13 +83,27 @@ echo "parallel: ${parallel}"
 # build curl
 buildah run "$bdr" autoreconf -fi
 extra_configure_opts=()
-if [[ "${platform}" == "linux/s390x" ]]; then
+build_arch=$(uname -m)
+if [[ "${platform}" == "linux/s390x" && "${build_arch}" != "s390x" ]]; then
   # Work around curl/curl-container#44: the runtime getifaddrs() configure
   # probe hangs indefinitely under qemu-user-binfmt for s390x.
-  # Setting distinct --build/--host with CC=gcc skips CURL_RUN_IFELSE probes
-  # while still compiling natively inside the s390x container.
-  # Cross-compile mode also skips CA bundle auto-detection, so pass it explicitly.
-  extra_configure_opts=(CC=gcc --build=x86_64-pc-linux-gnu --host=s390x-alpine-linux-musl --with-ca-bundle=/etc/ssl/certs/ca-certificates.crt)
+  # Distinct --build/--host with CC skips CURL_RUN_IFELSE probes while still
+  # compiling natively inside the s390x container.
+  host_triplet=$(buildah run "$bdr" cc -dumpmachine)
+  extra_configure_opts=(
+    "CC=cc"
+    "--build=${build_arch}-unknown-linux-gnu"
+    "--host=${host_triplet}"
+  )
+  # Cross-compile mode skips CA bundle auto-detection.
+  if [[ "${build_opts}" != *"ca-bundle"* && "${build_opts}" != *"ca-path"* ]]; then
+    for candidate in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/ca-bundle.pem; do
+      if buildah run "$bdr" test -f "${candidate}"; then
+        extra_configure_opts+=("--with-ca-bundle=${candidate}")
+        break
+      fi
+    done
+  fi
 fi
 # shellcheck disable=SC2086
 time buildah run "$bdr" ./configure "${extra_configure_opts[@]}" --disable-dependency-tracking ${build_opts}
